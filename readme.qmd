@@ -1,5 +1,6 @@
 ---
-title: "Predicting and clustering data"
+title: "College Football Offensive Modifications over the last Decade"
+author: "Fuller Weston"
 format: gfm
 ---
 
@@ -7,12 +8,263 @@ format: gfm
 
 Here I am introducting the topic of predicting and clustering data. This study aims to analyze various pitch types, their characteristics, and how they can be effectively categorized using machine leraning techiques. The goral is to improve understanding of pitch dynamics and enhance player performance through data-driven insights.
 
+Background, motivation, and research objectives.
+
 ## Data
+Sources, observations, and varibale definitions.
+
+```{python}
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+football = pd.read_csv("~/Downloads/College_Football_Wrangling.csv", skiprows=1)
+
+football["YDS"] = football["YDS"].str.replace(",", "").astype(int)
+
+football["PASS_PERCENT"] = (
+    football["PASS_PERCENT"].str.replace("%", "").astype(float)
+)
+
+football["RUN_PERCENT"] = (
+    football["RUN_PERCENT"].str.replace("%", "").astype(float)
+)
+
+football.shape
+football.head()
+```
+
+
+
+```{python}
+football["TD_Rate"] = (
+    football["TD"] / football["ATT"] * 100
+)
+
+football["INT_Rate"] = (
+    football["INT"] / football["ATT"] * 100
+)
+
+football["YPA_Calculated"] = (
+    football["YDS"] / football["ATT"]
+)
+
+football["Completion_Rate"] = (
+    football["CMP"] / football["ATT"] * 100
+)
+```
+
+
+
+```{python}
+teams = football[
+    football["UniversityName"].isin(
+        ["Alabama"]
+    )
+].copy()
+```
+
+
+```{python}
+sns.lineplot(
+    data=teams,
+    x="Year",
+    y="Completion_Rate",
+    hue="UniversityName",
+    marker="o"
+)
+
+plt.title("Passing Completion Percentage, 2010-2020")
+plt.xlabel("Year")
+plt.ylabel("Completion Percentage")
+plt.xticks(range(2010, 2021), rotation=45)
+plt.show()
+```
+
+
+```{python}
+sns.lineplot(
+    data=teams,
+    x="Year",
+    y="PASS_PERCENT",
+    hue="UniversityName",
+    marker="o"
+)
+
+plt.title("Passing Play Percentage, 2010-2020")
+plt.xlabel("Year")
+plt.ylabel("Passing Play Percentage")
+plt.show()
+```
+
+
+```{python}
+yearly_stats = football.groupby(
+    "Year", as_index=False
+).agg({
+    "ATT": "sum",
+    "R_ATT": "sum",
+    "CMP": "sum",
+    "YDS": "sum"
+})
+
+yearly_stats["Passing_Percentage"] = (
+    yearly_stats["ATT"] /
+    (yearly_stats["ATT"] + yearly_stats["R_ATT"]) * 100
+)
+
+yearly_stats["Rushing_Percentage"] = (
+    100 - yearly_stats["Passing_Percentage"]
+)
+```
+
+
+```{python}
+yearly_long = yearly_stats.melt(
+    id_vars="Year",
+    value_vars=[
+        "Passing_Percentage",
+        "Rushing_Percentage"
+    ],
+    var_name="Play_Type",
+    value_name="Percentage"
+)
+```
+
+
+```{python}
+sns.lineplot(
+    data=yearly_long,
+    x="Year",
+    y="Percentage",
+    hue="Play_Type",
+    marker="o"
+)
+
+plt.title("Evolution of College Football Offensive Strategy")
+plt.xlabel("Year")
+plt.ylabel("Percentage of Plays")
+plt.show()
+```
+
+
+
 
 ## Methods
+Data Cleaning and Preprocessing (Data types, missing values, inconsistencies and feature engineering).
+Exploratory Data Analysis(Quiestion 1...).
 
-I am doing other stuff.
+## Results and Discussion
+Major findings and their implications.
 
-## Results
+## Conclusion
 
-## Discussion
+## Question 1: How did the useage of the pass increase and overall success rate between 2010-2020?
+
+## Question 2: How did Alabama's passing offense progress in utilization, efficiency, and success between 2010-2020?
+
+## Question 3: Passing frequency and efficiency
+
+```{python}
+sns.regplot(
+    data=football,
+    x="PASS_PERCENT",
+    y="RTG",
+    scatter_kws={"alpha": 0.3}
+)
+
+plt.title("Passing Frequency vs. Passer Rating")
+plt.xlabel("Passing Play Percentage")
+plt.ylabel("Passer Rating")
+plt.show()
+```
+
+```{python}
+football[
+    ["PASS_PERCENT", "CMPPercent", "YPA_Calculated", "RTG"]
+].corr()
+```
+
+```{python}
+sns.heatmap(
+    football[
+        ["PASS_PERCENT", "CMPPercent",
+         "YPA_Calculated", "RTG"]
+    ].corr(),
+    annot=True,
+    cmap="coolwarm"
+)
+
+plt.title("Correlation Between Passing Statistics")
+plt.show()
+```
+
+
+
+## Question 4: Most efficient universities
+
+```{python}
+team_stats = football.groupby(
+    "UniversityName", as_index=False
+).agg({
+    "Year": "count",
+    "YDS": "sum",
+    "ATT": "sum",
+    "CMP": "sum",
+    "TD": "sum",
+    "INT": "sum"
+})
+
+team_stats = team_stats[team_stats["Year"] == 11].copy()
+
+team_stats["Yards_Per_Attempt"] = (
+    team_stats["YDS"] / team_stats["ATT"]
+)
+
+top_teams = team_stats.sort_values(
+    "Yards_Per_Attempt",
+    ascending=False
+).head(10)
+```
+
+```{python}
+sns.barplot(
+    data=top_teams,
+    x="Yards_Per_Attempt",
+    y="UniversityName",
+    color="steelblue"
+)
+
+plt.title("Top 10 Universities by Yards Per Attempt")
+plt.xlabel("Yards Per Attempt")
+plt.ylabel("University")
+plt.show()
+```
+
+
+## Question 5: Touchdown-to-interception ratio
+
+```{python}
+team_stats["TD_INT_Ratio"] = (
+    team_stats["TD"] / team_stats["INT"]
+)
+
+top_ratio = team_stats.sort_values(
+    "TD_INT_Ratio",
+    ascending=False
+).head(10)
+```
+
+```{python}
+sns.barplot(
+    data=top_ratio,
+    x="TD_INT_Ratio",
+    y="UniversityName",
+    color="steelblue"
+)
+
+plt.title("Top 10 Universities by TD/INT Ratio")
+plt.xlabel("Touchdown-to-Interception Ratio")
+plt.ylabel("University")
+plt.show()
+```
